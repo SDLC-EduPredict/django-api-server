@@ -1,6 +1,7 @@
+import base64
 from datetime import datetime, timedelta, timezone as dt_timezone
 import re
-from io import StringIO
+from io import BytesIO, StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -11,6 +12,8 @@ from django.core.management import call_command
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
 from accounts.forms import UserAdminCreationForm
@@ -21,6 +24,16 @@ from accounts.tokens import create_access_token
 
 User = get_user_model()
 PASSWORD = "Str0ng-Pass-123!"
+
+
+def png_bytes(color="blue"):
+    buffer = BytesIO()
+    Image.new("RGB", (20, 20), color).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def image_base64(color="blue"):
+    return "data:image/png;base64," + base64.b64encode(png_bytes(color)).decode()
 
 
 # ----------------------------------------------------------------------------- models
@@ -868,6 +881,24 @@ class FacultyProfileApiTests(TestCase):
         self.assertEqual(profile["employee_code"], "FAC-001")
         self.assertEqual(profile["user"]["first_name"], "Fay")
 
+    def test_faculty_updates_own_photo_with_base64(self) -> None:
+        response = self.client.patch("/api/faculty/profile/", {"photo": image_base64()}, format="json")
+        self.assertEqual(response.status_code, 200, response.json())
+        photo = response.json()["data"]["profile"]["photo"]
+        self.assertTrue(photo.startswith("data:image/webp;base64,"))
+        self.assertEqual(self.client.get("/api/faculty/profile/").json()["data"]["profile"]["photo"], photo)
+        public = self.client.get(f"/api/faculty/{self.faculty.id}/").json()
+        self.assertEqual(public["data"]["faculty"]["photo"], photo)
+
+        upload = SimpleUploadedFile("me.png", png_bytes("red"), content_type="image/png")
+        response = self.client.patch("/api/faculty/profile/", {"photo": upload}, format="multipart")
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertNotEqual(response.json()["data"]["profile"]["photo"], photo)
+
+        response = self.client.patch("/api/faculty/profile/", {"photo": "bad-base64!!"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("photo", response.json()["errors"])
+
     def test_patch_validation_errors(self) -> None:
         response = self.client.patch("/api/faculty/profile/", {"phone": "12345", "first_name": "F4y"}, format="json")
         self.assertEqual(response.status_code, 400)
@@ -917,6 +948,25 @@ class AdminFacultyApiTests(TestCase):
 
         response = self.client.post(self.URL, {**data, "password": "weak"}, format="json")
         self.assertEqual(set(response.json()["errors"]), {"email", "password"})
+
+    def test_admin_sets_faculty_photo_with_base64(self) -> None:
+        self.act_as(self.admin)
+        data = {"email": "tony@gmail.com", "first_name": "Tony", "password": PASSWORD, "photo": image_base64()}
+        response = self.client.post(self.URL, data, format="json")
+        self.assertEqual(response.status_code, 201, response.json())
+        faculty = response.json()["data"]["faculty"]
+        self.assertTrue(faculty["photo"].startswith("data:image/webp;base64,"))
+
+        upload = SimpleUploadedFile("tony.png", png_bytes("red"), content_type="image/png")
+        response = self.client.patch(f"{self.URL}{faculty['id']}/", {"photo": upload}, format="multipart")
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertNotEqual(response.json()["data"]["faculty"]["photo"], faculty["photo"])
+
+        upload = SimpleUploadedFile("sam.png", png_bytes(), content_type="image/png")
+        data = {"email": "sam@gmail.com", "first_name": "Sam", "password": PASSWORD, "photo": upload}
+        response = self.client.post(self.URL, data, format="multipart")
+        self.assertEqual(response.status_code, 201, response.json())
+        self.assertTrue(response.json()["data"]["faculty"]["photo"].startswith("data:image/webp;base64,"))
 
     def test_approve_update_and_deactivate(self) -> None:
         self.act_as(self.admin)

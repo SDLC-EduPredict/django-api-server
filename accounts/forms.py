@@ -6,6 +6,7 @@ from django.forms.models import model_to_dict
 
 from accounts.models import User, FacultyProfile
 from accounts.otp import remove_country_code
+from core.images import Base64ImageField
 from core.validators import otp_validator, phone_validator
 
 
@@ -92,6 +93,8 @@ class ProfileUpdateForm(forms.ModelForm):
 
 
 class FacultyProfileForm(forms.ModelForm):
+    photo = Base64ImageField()
+
     class Meta:
         model = FacultyProfile
         fields: tuple = ("designation", "expertise", "bio", "photo")

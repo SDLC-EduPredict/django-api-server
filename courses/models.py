@@ -64,7 +64,7 @@ class Course(TimeStampedModel):
     total_modules = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
     fee = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     start_date = models.DateField(null=True, blank=True)
-    thumbnail = models.ImageField(upload_to="courses/", blank=True)
+    thumbnail = models.TextField(blank=True)
     status = models.CharField(max_length=9, choices=Status.choices, default=Status.DRAFT, db_index=True)
     meta_title = models.CharField(max_length=70, blank=True)
     meta_description = models.CharField(max_length=160, blank=True)

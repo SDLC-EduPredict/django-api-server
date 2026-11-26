@@ -1,6 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from accounts.models import User
+from core.images import Base64ImageField
 from courses.models import Course, CourseCategory
 
 
@@ -18,6 +19,8 @@ class CourseCategoryForm(forms.ModelForm):
 
 
 class CourseForm(forms.ModelForm):
+    thumbnail = Base64ImageField()
+
     class Meta:
         model = Course
         fields: tuple = (

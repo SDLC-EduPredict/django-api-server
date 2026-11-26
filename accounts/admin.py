@@ -1,9 +1,27 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.utils.html import format_html
 
 from accounts.forms import UserAdminChangeForm, UserAdminCreationForm
 from accounts.models import OTP, FacultyProfile, RefreshToken, User
+from core.images import Base64ImageAdminForm, Base64ImageField
 from students.models import StudentProfile
+
+
+class FacultyProfileAdminForm(Base64ImageAdminForm):
+    IMAGE_FIELD = "photo"
+    photo = Base64ImageField()
+
+    class Meta:
+        model = FacultyProfile
+        fields = "__all__"
+
+
+def photo_preview(obj):
+    return format_html('<img src="{}" style="max-height:120px">', obj.photo) if obj and obj.photo else "-"
+
+
+photo_preview.short_description = "Current photo"
 
 
 class StudentProfileInline(admin.StackedInline):
@@ -15,6 +33,8 @@ class StudentProfileInline(admin.StackedInline):
 
 class FacultyProfileInline(admin.StackedInline):
     model = FacultyProfile
+    form = FacultyProfileAdminForm
+    readonly_fields = (photo_preview,)
     extra = 0
     max_num = 1
     can_delete = False
@@ -57,11 +77,12 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(FacultyProfile)
 class FacultyProfileAdmin(admin.ModelAdmin):
+    form = FacultyProfileAdminForm
     list_display = ("employee_code", "user", "designation", "expertise")
     search_fields = ("employee_code", "user__email", "user__first_name", "user__last_name", "expertise")
     list_select_related = ("user",)
     autocomplete_fields = ("user",)
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = (photo_preview, "created_at", "updated_at")
 
 
 @admin.register(RefreshToken)

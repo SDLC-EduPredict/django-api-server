@@ -72,7 +72,7 @@ class FacultyProfile(TimeStampedModel):
     designation = models.CharField(max_length=100, blank=True)
     expertise = models.CharField(max_length=255, blank=True)
     bio = models.TextField(blank=True)
-    photo = models.ImageField(upload_to="faculty/", blank=True)
+    photo = models.TextField(blank=True)
 
     class Meta:
         ordering = ["employee_code"]

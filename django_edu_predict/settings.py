@@ -103,6 +103,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / "media"
 
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+
 ML_MODEL_DIR = BASE_DIR / "ml_prediction" / "ml_model"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

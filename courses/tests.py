@@ -1,3 +1,4 @@
+import base64
 import shutil
 import tempfile
 from io import BytesIO, StringIO
@@ -15,6 +16,13 @@ from permissions.models import RolePermission
 
 PASSWORD = "Str0ng-Pass-123!"
 MEDIA_ROOT = tempfile.mkdtemp()
+
+
+def image_base64(with_prefix=True, color="blue"):
+    buffer = BytesIO()
+    Image.new("RGB", (1200, 600), color).save(buffer, "PNG")
+    encoded = base64.b64encode(buffer.getvalue()).decode()
+    return f"data:image/png;base64,{encoded}" if with_prefix else encoded
 
 
 def image_file(name="photo.png"):
@@ -238,7 +246,29 @@ class AdminCourseApiTests(CourseTestData):
         self.act_as(self.admin)
         response = self.client.post("/api/admin/courses/", self.course_data(thumbnail=image_file()), format="multipart")
         self.assertEqual(response.status_code, 201, response.json())
-        self.assertTrue(response.json()["data"]["course"]["thumbnail"].startswith("http://testserver/media/courses/"))
+        self.assertTrue(response.json()["data"]["course"]["thumbnail"].startswith("data:image/webp;base64,"))
+
+    def test_create_and_update_course_with_base64_thumbnail(self) -> None:
+        self.act_as(self.admin)
+        response = self.client.post("/api/admin/courses/", self.course_data(thumbnail=image_base64()), format="json")
+        self.assertEqual(response.status_code, 201, response.json())
+        course = response.json()["data"]["course"]
+        self.assertTrue(course["thumbnail"].startswith("data:image/webp;base64,"))
+
+        url = f"/api/admin/courses/{course['id']}/"
+        response = self.client.patch(url, {"title": "Renamed"}, format="json")
+        self.assertEqual(response.json()["data"]["course"]["thumbnail"], course["thumbnail"])
+
+        response = self.client.patch(url, {"thumbnail": image_base64(with_prefix=False, color="red")}, format="json")
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertNotEqual(response.json()["data"]["course"]["thumbnail"], course["thumbnail"])
+
+        response = self.client.patch(url, {"thumbnail": "not-an-image"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("thumbnail", response.json()["errors"])
+
+        response = self.client.patch(url, {"thumbnail": ""}, format="json")
+        self.assertIsNone(response.json()["data"]["course"]["thumbnail"])
 
     def test_create_course_validation(self) -> None:
         self.act_as(self.admin)

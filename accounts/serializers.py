@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from accounts.models import User, FacultyProfile
+from core.images import ImageDataField
 
 
 # A serializer only converts a model object into JSON data (the response). Validation of the incoming data is done by the ModelForms in forms.py.
@@ -15,6 +16,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 class FacultyProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
+    photo = ImageDataField()
 
     class Meta:
         model = FacultyProfile
